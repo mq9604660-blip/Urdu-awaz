@@ -83,32 +83,29 @@ function speakPhone(){
  speechSynthesis.speak(u);
  $("msg").textContent="آواز چل رہی ہے";
 }
+async function tryUrl(u){
+ const r=await fetch(u);
+ if(!r.ok)throw new Error("fail");
+ const b=await r.blob();
+ if(b.size<3000)throw new Error("fail");
+ if(b.type && !b.type.includes("audio") && !b.type.includes("mpeg") && !b.type.includes("octet"))throw new Error("fail");
+ return b;
+}
 async function makeFile(text){
  const v=document.querySelector('input[name=v]:checked').value;
  const voice=v==="male"?"fable":"shimmer";
- const prompt="Speak in a warm, natural, beautiful Pakistani Urdu voice, slowly and clearly, with soft emotion, like a kind storyteller. Read exactly this Urdu text and do not add or change any word: "+text;
+ const prompt="Speak in a warm, natural, beautiful Pakistani Urdu voice, slowly and clearly. Read exactly this Urdu text and do not add any word: "+text;
+ const g="https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=ur&q="+encodeURIComponent(text.slice(0,180));
  const urls=[
   "https://text.pollinations.ai/"+encodeURIComponent(prompt)+"?model=openai-audio&voice="+voice,
-  "https://gen.pollinations.ai/audio/"+encodeURIComponent(text)+"?voice="+voice
+  "https://api.allorigins.win/raw?url="+encodeURIComponent(g),
+  "https://corsproxy.io/?url="+encodeURIComponent(g),
+  g
  ];
  for(const u of urls){
-  try{
-   const r=await fetch(u);
-   if(r.ok){
-    const b=await r.blob();
-    if(b.size>3000 && (b.type.includes("audio")||b.type.includes("mpeg")||b.type===""))return b;
-   }
-  }catch(e){}
+  try{return await tryUrl(u);}catch(e){}
  }
- const r=await fetch("https://api-inference.huggingface.co/models/facebook/mms-tts-urd",{
-  method:"POST",
-  headers:{"Content-Type":"application/json"},
-  body:JSON.stringify({inputs:text})
- });
- if(!r.ok)throw new Error("fail");
- const b=await r.blob();
- if(b.size<1000)throw new Error("fail");
- return b;
+ throw new Error("fail");
 }
 $("play").onclick=speakPhone;
 $("dl").onclick=async()=>{
@@ -122,15 +119,13 @@ $("dl").onclick=async()=>{
   $("audio").src=audioUrl;
   const a=document.createElement("a");
   a.href=audioUrl;
-  a.download=blob.type.includes("wav")?"urdu-awaz.wav":"urdu-awaz.mp3";
+  a.download="urdu-awaz.mp3";
   a.click();
-  if(!unlocked){
-   freeUsed++;localStorage.setItem("free",freeUsed);
-  }
+  if(!unlocked){freeUsed++;localStorage.setItem("free",freeUsed);}
   $("msg").textContent="ڈاؤن لوڈ ہو گیا۔ فائل Downloads میں دیکھیں۔";
   setTimeout(show,3000);
  }catch(e){
-  $("msg").textContent="ڈاؤن لوڈ نہیں ہوا۔ ایک بار پھر دبائیں۔";
+  $("msg").textContent="ڈاؤن لوڈ نہیں ہوا۔ انٹرنیٹ دیکھ کر ایک بار پھر دبائیں۔";
  }
 };
 $("stop").onclick=()=>{speechSynthesis.cancel();$("audio").pause();};
