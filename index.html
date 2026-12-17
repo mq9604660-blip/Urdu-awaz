@@ -69,7 +69,6 @@ $("open").onclick=()=>{
   $("lockmsg").textContent="خفیہ لفظ غلط ہے۔ صحیح لفظ لکھیں۔";
  }
 };
-let audioUrl=null;
 function speakPhone(){
  const text=$("txt").value.trim(); if(!text)return;
  speechSynthesis.cancel();
@@ -83,50 +82,17 @@ function speakPhone(){
  speechSynthesis.speak(u);
  $("msg").textContent="آواز چل رہی ہے";
 }
-async function tryUrl(u){
- const r=await fetch(u);
- if(!r.ok)throw new Error("fail");
- const b=await r.blob();
- if(b.size<3000)throw new Error("fail");
- if(b.type && !b.type.includes("audio") && !b.type.includes("mpeg") && !b.type.includes("octet"))throw new Error("fail");
- return b;
-}
-async function makeFile(text){
- const v=document.querySelector('input[name=v]:checked').value;
- const voice=v==="male"?"fable":"shimmer";
- const prompt="Speak in a warm, natural, beautiful Pakistani Urdu voice, slowly and clearly. Read exactly this Urdu text and do not add any word: "+text;
- const g="https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=ur&q="+encodeURIComponent(text.slice(0,180));
- const urls=[
-  "https://text.pollinations.ai/"+encodeURIComponent(prompt)+"?model=openai-audio&voice="+voice,
-  "https://api.allorigins.win/raw?url="+encodeURIComponent(g),
-  "https://corsproxy.io/?url="+encodeURIComponent(g),
-  g
- ];
- for(const u of urls){
-  try{return await tryUrl(u);}catch(e){}
- }
- throw new Error("fail");
-}
 $("play").onclick=speakPhone;
-$("dl").onclick=async()=>{
+$("dl").onclick=()=>{
  const text=$("txt").value.trim();
  if(!text){$("msg").textContent="پہلے کچھ لکھیں";return;}
- $("msg").textContent="فائل بن رہی ہے، ایک منٹ تک انتظار کریں...";
- try{
-  const blob=await makeFile(text);
-  if(audioUrl)URL.revokeObjectURL(audioUrl);
-  audioUrl=URL.createObjectURL(blob);
-  $("audio").src=audioUrl;
-  const a=document.createElement("a");
-  a.href=audioUrl;
-  a.download="urdu-awaz.mp3";
-  a.click();
-  if(!unlocked){freeUsed++;localStorage.setItem("free",freeUsed);}
-  $("msg").textContent="ڈاؤن لوڈ ہو گیا۔ فائل Downloads میں دیکھیں۔";
-  setTimeout(show,3000);
- }catch(e){
-  $("msg").textContent="ڈاؤن لوڈ نہیں ہوا۔ انٹرنیٹ دیکھ کر ایک بار پھر دبائیں۔";
- }
+ const short=text.slice(0,180);
+ const url="https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=ur&q="+encodeURIComponent(short);
+ $("audio").src=url;
+ window.open(url,"_blank");
+ if(!unlocked){freeUsed++;localStorage.setItem("free",freeUsed);}
+ $("msg").textContent="آواز والا صفحہ کھل گیا ہے۔ وہاں اوپر ڈاؤن لوڈ والا تیر دبائیں، فائل اتر جائے گی۔";
+ setTimeout(show,3000);
 };
 $("stop").onclick=()=>{speechSynthesis.cancel();$("audio").pause();};
 speechSynthesis.getVoices();
