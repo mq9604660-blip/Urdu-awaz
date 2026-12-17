@@ -21,11 +21,11 @@ select{font-size:18px;padding:10px;border-radius:10px}
 <h1>اردو آواز ٹول</h1>
 <textarea id="txt" placeholder="یہاں اردو لکھیں...">السلام علیکم، میرا نام قاسم ہے اور یہ میری اردو آواز ہے۔</textarea>
 <div>
-<label><input type="radio" name="v" value="ur-PK-AsadNeural" checked> مرد کی آواز</label>
-<label><input type="radio" name="v" value="ur-PK-UzmaNeural"> عورت کی آواز</label>
+<label><input type="radio" name="v" value="male" checked> مرد کی آواز</label>
+<label><input type="radio" name="v" value="female"> عورت کی آواز</label>
 </div>
 <div>رفتار:
-<select id="rate"><option value="-25%">آہستہ</option><option value="+0%" selected>عام</option><option value="+25%">تیز</option></select>
+<select id="rate"><option value="0.8">آہستہ</option><option value="1" selected>عام</option><option value="1.25">تیز</option></select>
 </div>
 <button id="play">▶ سنیں</button>
 <button id="dl">⬇ آڈیو ڈاؤن لوڈ کریں</button>
@@ -35,68 +35,63 @@ select{font-size:18px;padding:10px;border-radius:10px}
 </div>
 <script>
 const $=id=>document.getElementById(id);
-let audioUrl=null;
-async function makeAudio(){
- const text=$("txt").value.trim();
- if(!text){$("msg").textContent="پہلے کچھ لکھیں";return null;}
- $("msg").textContent="آواز بن رہی ہے، تھوڑا انتظار کریں...";
- const voice=document.querySelector('input[name=v]:checked').value;
- const rate=$("rate").value;
- const token="6A5AA1D4EAFF4E9FB37E23D68491D6F4";
- let ticks=Math.floor(Date.now()/1000)+11644473600;
- ticks-=ticks%300; ticks*=10000000;
- const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(ticks+token));
- const gec=[...new Uint8Array(hash)].map(b=>b.toString(16).padStart(2,"0")).join("").toUpperCase();
- const id=crypto.randomUUID().replaceAll("-","");
- const url=`wss://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1?TrustedClientToken=${token}&Sec-MS-GEC=${gec}&Sec-MS-GEC-Version=1-143.0.3650.75&ConnectionId=${id}`;
- return new Promise((resolve,reject)=>{
-  const ws=new WebSocket(url); ws.binaryType="arraybuffer";
-  const chunks=[]; let done=false;
-  const esc=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
-  ws.onopen=()=>{
-   ws.send("Content-Type:application/json; charset=utf-8\r\nPath:speech.config\r\n\r\n"+JSON.stringify({context:{synthesis:{audio:{metadataoptions:{sentenceBoundaryEnabled:false,wordBoundaryEnabled:false},outputFormat:"audio-24khz-48kbitrate-mono-mp3"}}}}));
-   const ssml=`<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="ur-PK"><voice name="${voice}"><prosody rate="${rate}">${esc(text)}</prosody></voice></speak>`;
-   ws.send(`X-RequestId:${id}\r\nContent-Type:application/ssml+xml\r\nPath:ssml\r\n\r\n`+ssml);
-  };
-  ws.onmessage=e=>{
-   if(typeof e.data==="string"){
-    if(e.data.includes("Path:turn.end")){done=true;ws.close();}
-   }else{
-    const view=new DataView(e.data);
-    const hlen=view.getUint16(0);
-    chunks.push(e.data.slice(2+hlen));
-   }
-  };
-  ws.onerror=()=>reject(new Error("net"));
-  ws.onclose=()=>{
-   if(done&&chunks.length) resolve(new Blob(chunks,{type:"audio/mpeg"}));
-   else reject(new Error("fail"));
-  };
-  setTimeout(()=>{if(!done){ws.close();reject(new Error("time"));}},60000);
- });
+let audioUrl=null,lastBlob=null,lastText="";
+function chunks(t){
+ const parts=[];let s="";
+ for(const w of t.split(/\s+/)){
+  if((s+" "+w).length>170){parts.push(s);s=w;}else s=s?s+" "+w:w;
+ }
+ if(s)parts.push(s);
+ return parts;
+}
+async function fetchPart(text){
+ const urls=[
+  "https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=ur&q="+encodeURIComponent(text),
+  "https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl=ur&q="+encodeURIComponent(text)
+ ];
+ for(const u of urls){
+  try{
+   const r=await fetch(u);
+   if(r.ok){const b=await r.blob(); if(b.size>1000)return b;}
+  }catch(e){}
+ }
+ throw new Error("fail");
 }
 async function getBlob(){
+ const text=$("txt").value.trim();
+ if(!text){$("msg").textContent="پہلے کچھ لکھیں";return null;}
+ if(lastBlob&&lastText===text)return lastBlob;
+ $("msg").textContent="آواز بن رہی ہے، تھوڑا انتظار کریں...";
  try{
-  const blob=await makeAudio();
-  if(!blob)return null;
+  const blobs=[];
+  for(const p of chunks(text)) blobs.push(await fetchPart(p));
+  lastBlob=new Blob(blobs,{type:"audio/mpeg"});
+  lastText=text;
   if(audioUrl)URL.revokeObjectURL(audioUrl);
-  audioUrl=URL.createObjectURL(blob);
+  audioUrl=URL.createObjectURL(lastBlob);
   $("audio").src=audioUrl;
   $("msg").textContent="آواز تیار ہے";
-  return blob;
+  return lastBlob;
  }catch(e){
   $("msg").textContent="آواز نہیں بنی۔ انٹرنیٹ دیکھ کر دوبارہ کوشش کریں۔";
   return null;
  }
 }
-$("play").onclick=async()=>{const b=await getBlob(); if(b)$("audio").play();};
+function setVoice(){
+ const v=document.querySelector('input[name=v]:checked').value;
+ const r=parseFloat($("rate").value);
+ const a=$("audio");
+ a.preservesPitch=false;
+ a.playbackRate=r*(v==="male"?0.88:1.08);
+}
+$("play").onclick=async()=>{const b=await getBlob(); if(b){setVoice();$("audio").play();}};
 $("dl").onclick=async()=>{
  const b=await getBlob(); if(!b)return;
  const a=document.createElement("a");
  a.href=audioUrl; a.download="urdu-awaz.mp3"; a.click();
- $("msg").textContent="ڈاؤن لوڈ شروع ہو گیا ہے";
+ $("msg").textContent="ڈاؤن لوڈ شروع ہو گیا ہے۔ فائل Downloads میں دیکھیں۔";
 };
 $("stop").onclick=()=>{$("audio").pause();$("audio").currentTime=0;};
 </script>
 </body>
-  </html>
+</html>
