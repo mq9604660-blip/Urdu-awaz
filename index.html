@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
 <title>اردو آواز ٹول</title>
 <style>
 body{font-family:sans-serif;background:#e8f5e9;margin:0;padding:16px;text-align:center}
@@ -26,14 +27,14 @@ select{font-size:18px;padding:10px;border-radius:10px}
 <div id="lock">
 <p class="price">قیمت: 200 روپے مہینہ</p>
 <p>آپ کی 2 مفت آڈیو ختم ہو گئی ہیں۔<br>پورا مہینہ ٹول چلانے کے لیے خفیہ لفظ لکھیں۔<br>خفیہ لفظ لینے کے لیے نیچے والا بٹن دبائیں اور JazzCash پر 200 روپے بھیجیں۔</p>
-<a id="wa" href="https://wa.me/923072184185?text=%D9%85%D8%AC%DA%BE%DB%92%20%D8%A7%D8%B1%D8%AF%D9%88%20%D8%A2%D9%88%D8%A7%D8%B2%20%D9%B9%D9%88%D9%84%20%D9%84%DB%8C%D9%86%D8%A7%20%DB%81%DB%92" target="_blank">WhatsApp پر رابطہ کریں</a>
+<a id="wa" href="https://wa.me/923072184185?text=%D9%85%D8%AC%DA%BE%DB%92%20%D8%A7%D8%B1%D8%AF%D9%88%20%D8%A2%D9%88%D8%A7%D8%B2%20%D9%B9%D9%88%D9%84%20%D9%84%DB%8C%D9%86%D8%A7%20%DB%81%DB%92" target="_blank" rel="noreferrer">WhatsApp پر رابطہ کریں</a>
 <input type="password" id="pass" placeholder="خفیہ لفظ یہاں لکھیں">
 <button id="open">ٹول کھولیں</button>
 <p id="lockmsg"></p>
 </div>
 <div id="tool">
 <p id="free"></p>
-<textarea id="txt" placeholder="یہاں اردو لکھیں...">السلام علیکم، میرا نام قاسم ہے اور یہ میری اردو آواز ہے۔</textarea>
+<textarea id="txt" placeholder="یہاں اردو لکھیں...">السلام علیکم، میرا نام قاسم ہے</textarea>
 <div>
 <label><input type="radio" name="v" value="male" checked> مرد کی آواز</label>
 <label><input type="radio" name="v" value="female"> عورت کی آواز</label>
@@ -84,12 +85,13 @@ function speakPhone(){
 }
 $("play").onclick=speakPhone;
 $("dl").onclick=()=>{
- const text=$("txt").value.trim();
+ let text=$("txt").value.trim();
  if(!text){$("msg").textContent="پہلے کچھ لکھیں";return;}
- const short=text.slice(0,180);
- const url="https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=ur&q="+encodeURIComponent(short);
- $("audio").src=url;
- window.open(url,"_blank");
+ text=text.replace(/https?:\/\/\S+/g,"").slice(0,150);
+ const url="https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=ur&q="+encodeURIComponent(text);
+ const a=document.createElement("a");
+ a.href=url;a.target="_blank";a.rel="noreferrer noopener";
+ document.body.appendChild(a);a.click();a.remove();
  if(!unlocked){freeUsed++;localStorage.setItem("free",freeUsed);}
  $("msg").textContent="آواز والا صفحہ کھل گیا ہے۔ وہاں اوپر ڈاؤن لوڈ والا تیر دبائیں، فائل اتر جائے گی۔";
  setTimeout(show,3000);
@@ -98,4 +100,4 @@ $("stop").onclick=()=>{speechSynthesis.cancel();$("audio").pause();};
 speechSynthesis.getVoices();
 </script>
 </body>
- </html>
+</html>
