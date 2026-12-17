@@ -6,9 +6,10 @@
 <title>اردو آواز</title>
 <style>
 body{font-family:sans-serif;background:#0f3d2e;color:#fff;text-align:center;padding:20px}
-textarea{width:95%;height:180px;font-size:22px;padding:12px;border-radius:12px}
-button{font-size:22px;padding:14px 28px;margin:10px;border:0;border-radius:12px;background:#25d366;color:#fff}
-.stop{background:#d9534f}
+textarea{width:95%;height:170px;font-size:22px;padding:12px;border-radius:12px}
+button{font-size:20px;padding:13px 22px;margin:7px;border:0;border-radius:12px;background:#25d366;color:#fff}
+.stop{background:#d9534f}.blue{background:#1f7ae0}.gray{background:#555}
+select{font-size:19px;padding:10px;border-radius:10px;margin:7px}
 </style>
 </head>
 <body>
@@ -16,8 +17,19 @@ button{font-size:22px;padding:14px 28px;margin:10px;border:0;border-radius:12px;
 <p>یہاں اردو لکھیں، پھر سننے والا بٹن دبائیں</p>
 <textarea id="t" placeholder="یہاں لکھیں..."></textarea>
 <br>
+<select id="voice">
+<option value="male">مرد کی آواز</option>
+<option value="female">عورت کی آواز</option>
+</select>
+<select id="speed">
+<option value="0.7">بہت آہستہ، شعر کے لیے</option>
+<option value="0.9" selected>عام رفتار</option>
+<option value="1.1">تیز</option>
+</select>
+<br>
 <button onclick="speak()">▶ سنیں</button>
 <button class="stop" onclick="speechSynthesis.cancel()">■ روکیں</button>
+<button class="gray" onclick="document.getElementById('t').value=''">مٹائیں</button>
 <script>
 function speak(){
   speechSynthesis.cancel();
@@ -25,7 +37,8 @@ function speak(){
   if(!text){alert('پہلے کچھ لکھیں');return;}
   let u=new SpeechSynthesisUtterance(text);
   u.lang='ur-PK';
-  u.rate=0.9;
+  u.rate=parseFloat(document.getElementById('speed').value);
+  u.pitch=document.getElementById('voice').value=='male'?0.55:1.1;
   let voices=speechSynthesis.getVoices();
   let v=voices.find(x=>x.lang.startsWith('ur'))||voices.find(x=>x.lang.startsWith('hi'));
   if(v)u.voice=v;
