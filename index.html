@@ -3,48 +3,100 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>اردو آواز</title>
+<title>اردو آواز ٹول</title>
 <style>
-body{font-family:sans-serif;background:#0f3d2e;color:#fff;text-align:center;padding:20px}
-textarea{width:95%;height:170px;font-size:22px;padding:12px;border-radius:12px}
-button{font-size:20px;padding:13px 22px;margin:7px;border:0;border-radius:12px;background:#25d366;color:#fff}
-.stop{background:#d9534f}.blue{background:#1f7ae0}.gray{background:#555}
-select{font-size:19px;padding:10px;border-radius:10px;margin:7px}
+body{font-family:sans-serif;background:#e8f5e9;margin:0;padding:16px;text-align:center}
+.box{background:#fff;border-radius:16px;padding:18px;max-width:520px;margin:auto;box-shadow:0 2px 10px #0002}
+h1{color:#1b5e20;font-size:26px}
+textarea{width:100%;height:150px;font-size:20px;padding:12px;border:2px solid #2e7d32;border-radius:12px;box-sizing:border-box}
+label{display:inline-block;background:#c8e6c9;padding:12px 16px;margin:8px 4px;border-radius:30px;font-size:18px}
+button{width:100%;padding:16px;margin:8px 0;border:0;border-radius:12px;font-size:20px;color:#fff;background:#2e7d32}
+#dl{background:#1565c0}#stop{background:#c62828}
+select{font-size:18px;padding:10px;border-radius:10px}
+#msg{font-size:17px;color:#333;min-height:26px}
 </style>
 </head>
 <body>
-<h1>اردو آواز</h1>
-<p>یہاں اردو لکھیں، پھر سننے والا بٹن دبائیں</p>
-<textarea id="t" placeholder="یہاں لکھیں..."></textarea>
-<br>
-<select id="voice">
-<option value="male">مرد کی آواز</option>
-<option value="female">عورت کی آواز</option>
-</select>
-<select id="speed">
-<option value="0.7">بہت آہستہ، شعر کے لیے</option>
-<option value="0.9" selected>عام رفتار</option>
-<option value="1.1">تیز</option>
-</select>
-<br>
-<button onclick="speak()">▶ سنیں</button>
-<button class="stop" onclick="speechSynthesis.cancel()">■ روکیں</button>
-<button class="gray" onclick="document.getElementById('t').value=''">مٹائیں</button>
+<div class="box">
+<h1>اردو آواز ٹول</h1>
+<textarea id="txt" placeholder="یہاں اردو لکھیں...">السلام علیکم، میرا نام قاسم ہے اور یہ میری اردو آواز ہے۔</textarea>
+<div>
+<label><input type="radio" name="v" value="ur-PK-AsadNeural" checked> مرد کی آواز</label>
+<label><input type="radio" name="v" value="ur-PK-UzmaNeural"> عورت کی آواز</label>
+</div>
+<div>رفتار:
+<select id="rate"><option value="-25%">آہستہ</option><option value="+0%" selected>عام</option><option value="+25%">تیز</option></select>
+</div>
+<button id="play">▶ سنیں</button>
+<button id="dl">⬇ آڈیو ڈاؤن لوڈ کریں</button>
+<button id="stop">■ روکیں</button>
+<p id="msg"></p>
+<audio id="audio" controls style="width:100%"></audio>
+</div>
 <script>
-function speak(){
-  speechSynthesis.cancel();
-  let text=document.getElementById('t').value.trim();
-  if(!text){alert('پہلے کچھ لکھیں');return;}
-  let u=new SpeechSynthesisUtterance(text);
-  u.lang='ur-PK';
-  u.rate=parseFloat(document.getElementById('speed').value);
-  u.pitch=document.getElementById('voice').value=='male'?0.55:1.1;
-  let voices=speechSynthesis.getVoices();
-  let v=voices.find(x=>x.lang.startsWith('ur'))||voices.find(x=>x.lang.startsWith('hi'));
-  if(v)u.voice=v;
-  speechSynthesis.speak(u);
+const $=id=>document.getElementById(id);
+let audioUrl=null;
+async function makeAudio(){
+ const text=$("txt").value.trim();
+ if(!text){$("msg").textContent="پہلے کچھ لکھیں";return null;}
+ $("msg").textContent="آواز بن رہی ہے، تھوڑا انتظار کریں...";
+ const voice=document.querySelector('input[name=v]:checked').value;
+ const rate=$("rate").value;
+ const token="6A5AA1D4EAFF4E9FB37E23D68491D6F4";
+ let ticks=Math.floor(Date.now()/1000)+11644473600;
+ ticks-=ticks%300; ticks*=10000000;
+ const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(ticks+token));
+ const gec=[...new Uint8Array(hash)].map(b=>b.toString(16).padStart(2,"0")).join("").toUpperCase();
+ const id=crypto.randomUUID().replaceAll("-","");
+ const url=`wss://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1?TrustedClientToken=${token}&Sec-MS-GEC=${gec}&Sec-MS-GEC-Version=1-143.0.3650.75&ConnectionId=${id}`;
+ return new Promise((resolve,reject)=>{
+  const ws=new WebSocket(url); ws.binaryType="arraybuffer";
+  const chunks=[]; let done=false;
+  const esc=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  ws.onopen=()=>{
+   ws.send("Content-Type:application/json; charset=utf-8\r\nPath:speech.config\r\n\r\n"+JSON.stringify({context:{synthesis:{audio:{metadataoptions:{sentenceBoundaryEnabled:false,wordBoundaryEnabled:false},outputFormat:"audio-24khz-48kbitrate-mono-mp3"}}}}));
+   const ssml=`<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="ur-PK"><voice name="${voice}"><prosody rate="${rate}">${esc(text)}</prosody></voice></speak>`;
+   ws.send(`X-RequestId:${id}\r\nContent-Type:application/ssml+xml\r\nPath:ssml\r\n\r\n`+ssml);
+  };
+  ws.onmessage=e=>{
+   if(typeof e.data==="string"){
+    if(e.data.includes("Path:turn.end")){done=true;ws.close();}
+   }else{
+    const view=new DataView(e.data);
+    const hlen=view.getUint16(0);
+    chunks.push(e.data.slice(2+hlen));
+   }
+  };
+  ws.onerror=()=>reject(new Error("net"));
+  ws.onclose=()=>{
+   if(done&&chunks.length) resolve(new Blob(chunks,{type:"audio/mpeg"}));
+   else reject(new Error("fail"));
+  };
+  setTimeout(()=>{if(!done){ws.close();reject(new Error("time"));}},60000);
+ });
 }
-speechSynthesis.getVoices();
+async function getBlob(){
+ try{
+  const blob=await makeAudio();
+  if(!blob)return null;
+  if(audioUrl)URL.revokeObjectURL(audioUrl);
+  audioUrl=URL.createObjectURL(blob);
+  $("audio").src=audioUrl;
+  $("msg").textContent="آواز تیار ہے";
+  return blob;
+ }catch(e){
+  $("msg").textContent="آواز نہیں بنی۔ انٹرنیٹ دیکھ کر دوبارہ کوشش کریں۔";
+  return null;
+ }
+}
+$("play").onclick=async()=>{const b=await getBlob(); if(b)$("audio").play();};
+$("dl").onclick=async()=>{
+ const b=await getBlob(); if(!b)return;
+ const a=document.createElement("a");
+ a.href=audioUrl; a.download="urdu-awaz.mp3"; a.click();
+ $("msg").textContent="ڈاؤن لوڈ شروع ہو گیا ہے";
+};
+$("stop").onclick=()=>{$("audio").pause();$("audio").currentTime=0;};
 </script>
 </body>
-</html>
+  </html>
