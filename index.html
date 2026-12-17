@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="ur" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>اردو آواز</title>
+<style>
+body{font-family:sans-serif;background:#0f3d2e;color:#fff;text-align:center;padding:20px}
+textarea{width:95%;height:180px;font-size:22px;padding:12px;border-radius:12px}
+button{font-size:22px;padding:14px 28px;margin:10px;border:0;border-radius:12px;background:#25d366;color:#fff}
+.stop{background:#d9534f}
+</style>
+</head>
+<body>
+<h1>اردو آواز</h1>
+<p>یہاں اردو لکھیں، پھر سننے والا بٹن دبائیں</p>
+<textarea id="t" placeholder="یہاں لکھیں..."></textarea>
+<br>
+<button onclick="speak()">▶ سنیں</button>
+<button class="stop" onclick="speechSynthesis.cancel()">■ روکیں</button>
+<script>
+function speak(){
+  speechSynthesis.cancel();
+  let text=document.getElementById('t').value.trim();
+  if(!text){alert('پہلے کچھ لکھیں');return;}
+  let u=new SpeechSynthesisUtterance(text);
+  u.lang='ur-PK';
+  u.rate=0.9;
+  let voices=speechSynthesis.getVoices();
+  let v=voices.find(x=>x.lang.startsWith('ur'))||voices.find(x=>x.lang.startsWith('hi'));
+  if(v)u.voice=v;
+  speechSynthesis.speak(u);
+}
+speechSynthesis.getVoices();
+</script>
+</body>
+</html>
